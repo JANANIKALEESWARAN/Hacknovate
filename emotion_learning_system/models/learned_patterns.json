@@ -1,0 +1,132 @@
+{
+  "patterns": {
+    "Engaged": {
+      "name": "Engaged",
+      "accuracy_mean": 0.75,
+      "accuracy_std": 0.07257180352359077,
+      "time_mean": 25.0,
+      "time_std": 4.08248290463863,
+      "skip_mean": 0.3333333333333333,
+      "skip_std": 0.4714045207910317,
+      "skip_min": 0,
+      "skip_max": 1,
+      "hint_mean": 0.6666666666666666,
+      "hint_std": 0.4714045207910317,
+      "hint_min": 0,
+      "hint_max": 1,
+      "attempt_mean": 1.6666666666666667,
+      "attempt_std": 0.4714045207910317,
+      "attempt_min": 1,
+      "attempt_max": 2,
+      "text_polarity_mean": 0.0,
+      "text_polarity_std": 0.3,
+      "feature_weights": {
+        "accuracy": 1.0,
+        "time": 1.0,
+        "skip": 1.0,
+        "hint": 1.0,
+        "attempt": 1.0,
+        "text_polarity": 0.5
+      }
+    },
+    "Confused": {
+      "name": "Confused",
+      "accuracy_mean": 0.485,
+      "accuracy_std": 0.035,
+      "time_mean": 57.5,
+      "time_std": 7.5,
+      "skip_mean": 1.5,
+      "skip_std": 0.5,
+      "skip_min": 1,
+      "skip_max": 2,
+      "hint_mean": 3.5,
+      "hint_std": 0.5,
+      "hint_min": 3,
+      "hint_max": 4,
+      "attempt_mean": 3.5,
+      "attempt_std": 0.5,
+      "attempt_min": 3,
+      "attempt_max": 4,
+      "text_polarity_mean": 0.0,
+      "text_polarity_std": 0.3,
+      "feature_weights": {
+        "accuracy": 1.0,
+        "time": 1.0,
+        "skip": 1.0,
+        "hint": 1.0,
+        "attempt": 1.0,
+        "text_polarity": 0.5
+      }
+    },
+    "Frustrated": {
+      "name": "Frustrated",
+      "accuracy_mean": 0.275,
+      "accuracy_std": 0.024999999999999994,
+      "time_mean": 75.0,
+      "time_std": 5.0,
+      "skip_mean": 4.5,
+      "skip_std": 0.5,
+      "skip_min": 4,
+      "skip_max": 5,
+      "hint_mean": 2.5,
+      "hint_std": 0.5,
+      "hint_min": 2,
+      "hint_max": 3,
+      "attempt_mean": 5.5,
+      "attempt_std": 0.5,
+      "attempt_min": 5,
+      "attempt_max": 6,
+      "text_polarity_mean": 0.0,
+      "text_polarity_std": 0.3,
+      "feature_weights": {
+        "accuracy": 1.0,
+        "time": 1.0,
+        "skip": 1.0,
+        "hint": 1.0,
+        "attempt": 1.0,
+        "text_polarity": 0.5
+      }
+    },
+    "Bored": {
+      "name": "Bored",
+      "accuracy_mean": 0.89,
+      "accuracy_std": 0.010000000000000009,
+      "time_mean": 10.0,
+      "time_std": 2.0,
+      "skip_mean": 3.5,
+      "skip_std": 0.5,
+      "skip_min": 3,
+      "skip_max": 4,
+      "hint_mean": 0.0,
+      "hint_std": 0.0,
+      "hint_min": 0,
+      "hint_max": 0,
+      "attempt_mean": 1.0,
+      "attempt_std": 0.0,
+      "attempt_min": 1,
+      "attempt_max": 1,
+      "text_polarity_mean": 0.0,
+      "text_polarity_std": 0.3,
+      "feature_weights": {
+        "accuracy": 1.0,
+        "time": 1.0,
+        "skip": 1.0,
+        "hint": 1.0,
+        "attempt": 1.0,
+        "text_polarity": 0.5
+      }
+    }
+  },
+  "context_patterns": {},
+  "metadata": {
+    "source": "learned_from_data",
+    "created_from_samples": 9,
+    "sample_counts": {
+      "Engaged": 3,
+      "Confused": 2,
+      "Frustrated": 2,
+      "Bored": 2
+    },
+    "contexts": []
+  }
+}

@@ -23,8 +23,8 @@ def test_emotion_classifier():
     # Generate test data
     X, y = generate_synthetic_data(n_samples_per_emotion=30)
     
-    # Train classifier
-    classifier = EmotionClassifier()
+    # Train classifier (disable text features to match 5-feature training data)
+    classifier = EmotionClassifier(use_text_features=False)
     classifier.train(X, y)
     
     assert classifier.is_fitted, "Classifier should be fitted"

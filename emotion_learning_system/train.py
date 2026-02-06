@@ -32,7 +32,8 @@ def train_emotion_classifier(X_train, y_train, model_type='randomforest'):
     print(f"  Features per sample: {X_train.shape[1]}")
     print(f"  Classes: 4 (Engaged, Confused, Frustrated, Bored)")
     
-    classifier = EmotionClassifier(model_type=model_type)
+    # Disable text features for training with core behavioral data only
+    classifier = EmotionClassifier(model_type=model_type, use_text_features=False)
     classifier.train(X_train, y_train)
     
     print(f"  ✓ Classifier trained successfully")

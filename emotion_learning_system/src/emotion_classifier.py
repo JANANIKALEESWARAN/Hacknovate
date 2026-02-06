@@ -2,6 +2,11 @@
 Emotion Classifier using scikit-learn RandomForest
 This module provides emotion inference from student interaction features.
 Emotion labels: 0=Engaged, 1=Confused, 2=Frustrated, 3=Bored
+
+Enhanced Features:
+- Text-based sentiment analysis integration
+- Configurable behavioral patterns for real data
+- Extended feature set support
 """
 
 import numpy as np
@@ -10,6 +15,19 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 import pickle
 from pathlib import Path
+from typing import Dict, List, Optional, Union, Any
+
+# Import text sentiment analyzer (optional)
+try:
+    from .text_sentiment import TextSentimentAnalyzer
+    TEXT_SENTIMENT_AVAILABLE = True
+except ImportError:
+    try:
+        from text_sentiment import TextSentimentAnalyzer
+        TEXT_SENTIMENT_AVAILABLE = True
+    except ImportError:
+        TEXT_SENTIMENT_AVAILABLE = False
+        TextSentimentAnalyzer = None
 
 
 # Emotion constants
@@ -27,27 +45,51 @@ class EmotionClassifier:
     """
     Predicts student emotional state from interaction features.
     
-    Features:
+    Core Features (always required):
         - accuracy: float (0.0-1.0)
         - avg_time_per_question: float (seconds)
         - skip_count: int
         - hint_count: int
         - attempt_count: int (optional, defaults to 1)
+    
+    Extended Features (optional, for enhanced prediction):
+        - text: str (student's text input for sentiment analysis)
+        - text_polarity: float (-1 to 1, pre-computed sentiment)
+        - text_subjectivity: float (0 to 1)
+        - mouse_movement_intensity: float (optional)
+        - response_consistency: float (optional)
     """
     
-    def __init__(self, model_type='randomforest', random_state=42):
+    # Feature configuration
+    CORE_FEATURES = ['accuracy', 'avg_time_per_question', 'skip_count', 'hint_count', 'attempt_count']
+    TEXT_FEATURES = ['text_polarity', 'text_subjectivity', 'text_confidence',
+                     'text_confused_signal', 'text_frustrated_signal', 'text_bored_signal']
+    EXTENDED_FEATURES = ['mouse_movement_intensity', 'response_consistency', 'session_duration']
+    
+    def __init__(self, model_type='randomforest', random_state=42, 
+                 use_text_features=True, use_extended_features=False):
         """
         Initialize the emotion classifier.
         
         Args:
             model_type: 'randomforest' or 'logistic_regression'
             random_state: for reproducibility
+            use_text_features: whether to include text sentiment features
+            use_extended_features: whether to include extended behavioral features
         """
         self.model_type = model_type
         self.random_state = random_state
         self.scaler = StandardScaler()
         self.model = None
         self.is_fitted = False
+        
+        # Feature configuration
+        self.use_text_features = use_text_features and TEXT_SENTIMENT_AVAILABLE
+        self.use_extended_features = use_extended_features
+        self.feature_names = self._build_feature_names()
+        
+        # Text sentiment analyzer
+        self.text_analyzer = TextSentimentAnalyzer() if self.use_text_features else None
         
         # Initialize the chosen model
         if model_type == 'randomforest':
@@ -66,13 +108,24 @@ class EmotionClassifier:
         else:
             raise ValueError(f"Unsupported model_type: {model_type}")
     
-    def _prepare_features(self, data):
+    def _build_feature_names(self) -> List[str]:
+        """Build list of feature names based on configuration."""
+        features = self.CORE_FEATURES.copy()
+        if self.use_text_features:
+            features.extend(self.TEXT_FEATURES)
+        if self.use_extended_features:
+            features.extend(self.EXTENDED_FEATURES)
+        return features
+    
+    def _prepare_features(self, data: Union[Dict, List[Dict]]) -> np.ndarray:
         """
         Extract and normalize features from raw interaction data.
         
         Args:
             data: dict with keys 'accuracy', 'avg_time_per_question', 
                   'skip_count', 'hint_count', 'attempt_count' (optional)
+                  Can also include 'text' for sentiment analysis or
+                  pre-computed text features.
         
         Returns:
             np.ndarray of shape (1, n_features) or (n_samples, n_features)
@@ -83,7 +136,7 @@ class EmotionClassifier:
         
         features_list = []
         for sample in data:
-            # Extract features with safe defaults
+            # Extract core features with safe defaults
             accuracy = float(sample.get('accuracy', 0.0))
             avg_time = float(sample.get('avg_time_per_question', 0.0))
             skip_count = int(sample.get('skip_count', 0))
@@ -96,17 +149,75 @@ class EmotionClassifier:
             hint_count = max(0, hint_count)
             attempt_count = max(1, attempt_count)
             
-            # Build feature vector: [accuracy, avg_time, skip_count, hint_count, attempt_count]
-            features = np.array([
-                accuracy,
-                avg_time,
-                skip_count,
-                hint_count,
-                attempt_count
-            ])
-            features_list.append(features)
+            # Build core feature vector
+            features = [accuracy, avg_time, skip_count, hint_count, attempt_count]
+            
+            # Add text features if enabled
+            if self.use_text_features:
+                text_features = self._extract_text_features(sample)
+                features.extend(text_features)
+            
+            # Add extended features if enabled
+            if self.use_extended_features:
+                extended_features = self._extract_extended_features(sample)
+                features.extend(extended_features)
+            
+            features_list.append(np.array(features))
         
         return np.array(features_list)
+    
+    def _extract_text_features(self, sample: Dict) -> List[float]:
+        """
+        Extract text sentiment features from sample.
+        
+        Args:
+            sample: Dict containing either 'text' or pre-computed text features
+            
+        Returns:
+            List of text feature values
+        """
+        # Check for pre-computed features first
+        if 'text_polarity' in sample:
+            return [
+                float(sample.get('text_polarity', 0.0)),
+                float(sample.get('text_subjectivity', 0.5)),
+                float(sample.get('text_confidence', 0.0)),
+                float(sample.get('text_confused_signal', 0.0)),
+                float(sample.get('text_frustrated_signal', 0.0)),
+                float(sample.get('text_bored_signal', 0.0))
+            ]
+        
+        # Analyze text if provided and analyzer is available
+        if 'text' in sample and sample['text'] and self.text_analyzer:
+            text = str(sample['text'])
+            features = self.text_analyzer.extract_features(text)
+            return [
+                features.get('text_polarity', 0.0),
+                features.get('text_subjectivity', 0.5),
+                features.get('text_confidence', 0.0),
+                features.get('text_confused_signal', 0.0),
+                features.get('text_frustrated_signal', 0.0),
+                features.get('text_bored_signal', 0.0)
+            ]
+        
+        # Default neutral text features
+        return [0.0, 0.5, 0.0, 0.0, 0.0, 0.0]
+    
+    def _extract_extended_features(self, sample: Dict) -> List[float]:
+        """
+        Extract extended behavioral features from sample.
+        
+        Args:
+            sample: Dict containing extended feature values
+            
+        Returns:
+            List of extended feature values
+        """
+        return [
+            float(sample.get('mouse_movement_intensity', 0.5)),
+            float(sample.get('response_consistency', 0.5)),
+            float(sample.get('session_duration', 0.5))
+        ]
     
     def train(self, X_train, y_train):
         """
@@ -193,21 +304,32 @@ class EmotionClassifier:
         if not self.is_fitted:
             raise RuntimeError("Model must be trained before getting feature importance")
         
-        feature_names = [
-            'accuracy',
-            'avg_time_per_question',
-            'skip_count',
-            'hint_count',
-            'attempt_count'
-        ]
-        
         if self.model_type == 'randomforest':
             importances = self.model.feature_importances_
         else:  # logistic_regression
             # Use absolute coefficients for logistic regression
             importances = np.abs(self.model.coef_[0])
         
-        return {name: float(score) for name, score in zip(feature_names, importances)}
+        return {name: float(score) for name, score in zip(self.feature_names, importances)}
+    
+    def analyze_text(self, text: str) -> Dict[str, Any]:
+        """
+        Analyze text for sentiment and emotion signals.
+        
+        Args:
+            text: Student's text input
+            
+        Returns:
+            Dict with sentiment analysis results
+        """
+        if not self.text_analyzer:
+            return {'error': 'Text analysis not available'}
+        
+        return {
+            'sentiment': self.text_analyzer.analyze_sentiment(text),
+            'emotions': self.text_analyzer.detect_emotion_signals(text),
+            'features': self.text_analyzer.extract_features(text)
+        }
     
     def save(self, filepath):
         """Save model, scaler, and metadata to disk."""
@@ -218,7 +340,10 @@ class EmotionClassifier:
             'model': self.model,
             'scaler': self.scaler,
             'model_type': self.model_type,
-            'is_fitted': self.is_fitted
+            'is_fitted': self.is_fitted,
+            'use_text_features': self.use_text_features,
+            'use_extended_features': self.use_extended_features,
+            'feature_names': self.feature_names
         }
         
         with open(filepath, 'wb') as f:
@@ -230,9 +355,14 @@ class EmotionClassifier:
         with open(filepath, 'rb') as f:
             checkpoint = pickle.load(f)
         
-        classifier = EmotionClassifier(model_type=checkpoint['model_type'])
+        classifier = EmotionClassifier(
+            model_type=checkpoint['model_type'],
+            use_text_features=checkpoint.get('use_text_features', False),
+            use_extended_features=checkpoint.get('use_extended_features', False)
+        )
         classifier.model = checkpoint['model']
         classifier.scaler = checkpoint['scaler']
         classifier.is_fitted = checkpoint['is_fitted']
+        classifier.feature_names = checkpoint.get('feature_names', classifier.CORE_FEATURES)
         
         return classifier

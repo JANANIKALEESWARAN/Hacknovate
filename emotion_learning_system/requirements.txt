@@ -5,3 +5,12 @@ matplotlib==3.7.2
 fastapi==0.104.1
 uvicorn==0.24.0
 pydantic==2.4.2
+
+# Optional: For enhanced text sentiment analysis with transformers
+# Uncomment to enable transformer-based sentiment analysis
+# transformers>=4.30.0
+# torch>=2.0.0
+
+# Optional: For advanced NLP features
+# textblob>=0.17.1
+# nltk>=3.8.1

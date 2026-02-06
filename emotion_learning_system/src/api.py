@@ -5,7 +5,7 @@ Exposes REST API endpoints for emotion prediction and action selection
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, validator
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 import logging
 from pathlib import Path
 import json
@@ -19,10 +19,20 @@ logger = logging.getLogger(__name__)
 try:
     from src.emotion_classifier import EmotionClassifier
     from src.learning_system import AdaptiveLearningSystem
+    from src.text_sentiment import TextSentimentAnalyzer, analyze_text
+    from src.pattern_config import PatternConfiguration, RealDataPatternLearner
 except ImportError:
     # Fallback for different import paths
     from emotion_classifier import EmotionClassifier
     from learning_system import AdaptiveLearningSystem
+    try:
+        from text_sentiment import TextSentimentAnalyzer, analyze_text
+        from pattern_config import PatternConfiguration, RealDataPatternLearner
+    except ImportError:
+        TextSentimentAnalyzer = None
+        analyze_text = None
+        PatternConfiguration = None
+        RealDataPatternLearner = None
 
 
 # ============= Pydantic Models =============
@@ -31,6 +41,7 @@ class InteractionData(BaseModel):
     """
     Student interaction data from frontend.
     Represents behavioral signals about current learning state.
+    Now supports optional text input for sentiment analysis.
     """
     accuracy: float = Field(..., ge=0.0, le=1.0, description="Accuracy score (0-1)")
     avg_time_per_question: float = Field(
@@ -42,12 +53,43 @@ class InteractionData(BaseModel):
     hint_count: int = Field(..., ge=0, description="Number of hints used")
     attempt_count: int = Field(default=1, ge=1, description="Number of attempts")
     
+    # NEW: Optional text input for sentiment analysis
+    text: Optional[str] = Field(
+        default=None,
+        description="Student's text input (chat message, answer, feedback) for sentiment analysis"
+    )
+    
+    # NEW: Optional pre-computed text features
+    text_polarity: Optional[float] = Field(
+        default=None,
+        ge=-1.0, le=1.0,
+        description="Pre-computed text polarity (-1 to 1)"
+    )
+    text_subjectivity: Optional[float] = Field(
+        default=None,
+        ge=0.0, le=1.0,
+        description="Pre-computed text subjectivity (0 to 1)"
+    )
+    
     @validator('accuracy')
     def validate_accuracy(cls, v):
         """Ensure accuracy is within valid range."""
         if v < 0.0 or v > 1.0:
             raise ValueError('Accuracy must be between 0.0 and 1.0')
         return v
+
+
+class TextAnalysisRequest(BaseModel):
+    """Request for text-only sentiment analysis."""
+    text: str = Field(..., min_length=1, description="Text to analyze")
+    include_features: bool = Field(default=True, description="Include ML features in response")
+
+
+class TextAnalysisResponse(BaseModel):
+    """Response from text analysis endpoint."""
+    sentiment: Dict[str, float] = Field(..., description="Sentiment scores (polarity, subjectivity, confidence)")
+    emotions: Dict[str, float] = Field(..., description="Emotion signal strengths")
+    features: Optional[Dict[str, float]] = Field(None, description="ML-ready features")
 
 
 class PredictionResponse(BaseModel):
@@ -61,6 +103,10 @@ class PredictionResponse(BaseModel):
     action_id: int = Field(..., description="Action ID (0-3)")
     performance_level: str = Field(..., description="Performance level (Low/Medium/High)")
     reasoning: str = Field(..., description="Explanation for the recommendation")
+    text_analysis: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Text sentiment analysis results (if text was provided)"
+    )
 
 
 class UpdateResponse(BaseModel):
@@ -120,7 +166,9 @@ def initialize_system(emotion_classifier_path: Optional[Path] = None):
 @app.on_event("startup")
 async def startup():
     """Initialize system on startup."""
-    initialize_system()
+    # Try to load trained model from default path
+    model_path = Path(__file__).parent.parent / "models" / "emotion_classifier.pkl"
+    initialize_system(emotion_classifier_path=model_path)
 
 
 # ============= API Endpoints =============
@@ -148,6 +196,21 @@ async def predict(data: InteractionData):
         # Convert Pydantic model to dict for processing
         interaction_dict = data.dict()
         
+        # Perform text analysis if text is provided
+        text_analysis = None
+        if data.text and TextSentimentAnalyzer:
+            try:
+                analyzer = TextSentimentAnalyzer()
+                text_analysis = {
+                    'sentiment': analyzer.analyze_sentiment(data.text),
+                    'emotions': analyzer.detect_emotion_signals(data.text)
+                }
+                # Add text features to interaction data for enhanced prediction
+                text_features = analyzer.extract_features(data.text)
+                interaction_dict.update(text_features)
+            except Exception as e:
+                logger.warning(f"Text analysis failed: {e}")
+        
         # Get prediction
         result = learning_system.predict_and_act(
             interaction_dict,
@@ -161,7 +224,8 @@ async def predict(data: InteractionData):
             action=result['action'],
             action_id=result['action_id'],
             performance_level=result['performance_level'],
-            reasoning=result['reasoning']
+            reasoning=result['reasoning'],
+            text_analysis=text_analysis
         )
         
         logger.info(f"Prediction: {result['emotion']} -> Action: {result['action']}")
@@ -279,6 +343,79 @@ async def get_status():
 async def health_check():
     """Simple health check endpoint."""
     return {"status": "ok"}
+
+
+# ============= Text Analysis Endpoints =============
+
+@app.post("/analyze-text", response_model=TextAnalysisResponse, tags=["Text Analysis"])
+async def analyze_text_endpoint(request: TextAnalysisRequest):
+    """
+    Analyze text for sentiment and emotion signals.
+    
+    This endpoint performs text-based sentiment analysis independently
+    of behavioral features. Useful for:
+    - Analyzing student chat messages
+    - Processing written answers/feedback
+    - Pre-computing text features for batch processing
+    
+    Args:
+        request: TextAnalysisRequest with text to analyze
+    
+    Returns:
+        TextAnalysisResponse with sentiment, emotions, and optional features
+    """
+    if not TextSentimentAnalyzer:
+        raise HTTPException(
+            status_code=501, 
+            detail="Text analysis not available. Install required dependencies."
+        )
+    
+    try:
+        analyzer = TextSentimentAnalyzer()
+        
+        sentiment = analyzer.analyze_sentiment(request.text)
+        emotions = analyzer.detect_emotion_signals(request.text)
+        features = analyzer.extract_features(request.text) if request.include_features else None
+        
+        return TextAnalysisResponse(
+            sentiment=sentiment,
+            emotions=emotions,
+            features=features
+        )
+    
+    except Exception as e:
+        logger.error(f"Text analysis error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/analyze-conversation", tags=["Text Analysis"])
+async def analyze_conversation(messages: List[str]):
+    """
+    Analyze a sequence of messages for emotional trajectory.
+    
+    Useful for understanding how student emotion evolves over
+    a conversation or learning session.
+    
+    Args:
+        messages: List of text messages in chronological order
+    
+    Returns:
+        Conversation-level analysis including trend and stability
+    """
+    if not TextSentimentAnalyzer:
+        raise HTTPException(
+            status_code=501,
+            detail="Text analysis not available"
+        )
+    
+    try:
+        analyzer = TextSentimentAnalyzer()
+        result = analyzer.analyze_conversation(messages)
+        return result
+    
+    except Exception as e:
+        logger.error(f"Conversation analysis error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # ============= Error Handlers =============
