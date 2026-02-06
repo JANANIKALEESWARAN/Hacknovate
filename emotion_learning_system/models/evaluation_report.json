@@ -1,0 +1,104 @@
+{
+  "ml_metrics": {
+    "accuracy": 1.0,
+    "per_class_metrics": {
+      "precision": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "recall": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "f1": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "confusion_matrix": [
+      [
+        50,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        50,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        50,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        50
+      ]
+    ],
+    "classification_report": {
+      "0": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 50.0
+      },
+      "1": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 50.0
+      },
+      "2": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 50.0
+      },
+      "3": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 50.0
+      },
+      "accuracy": 1.0,
+      "macro avg": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 200.0
+      },
+      "weighted avg": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 200.0
+      }
+    }
+  },
+  "feature_importance": {
+    "accuracy": 0.06570961891791305,
+    "avg_time_per_question": 0.17921066234957556,
+    "skip_count": 0.34314927827055763,
+    "hint_count": 0.24583829095250698,
+    "attempt_count": 0.16609214950944695
+  },
+  "rl_stats": {
+    "episodes": 200,
+    "updates": 200,
+    "states": 12,
+    "epsilon": 0.07339156434523345,
+    "avg_reward": -0.4858714360161479
+  }
+}
